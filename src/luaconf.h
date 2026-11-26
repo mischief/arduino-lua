@@ -579,7 +579,8 @@
 ** leave 'lua_strx2number' undefined and Lua will provide its own
 ** implementation.
 */
-#if !defined(LUA_USE_C89)
+/* picolibc's strtof accepts "0x" without digits; use Lua's own parser */
+#if !defined(LUA_USE_C89) && !defined(__PICOLIBC__)
 #define lua_strx2number(s,p)		lua_str2number(s,p)
 #endif
 
