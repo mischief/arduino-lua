@@ -3632,9 +3632,9 @@ COMPAT53_API void luaL_requiref(lua_State *L, const char *modname,
 #endif /* Lua 5.2 only */
 
 /* other Lua versions */
-#if !defined(LUA_VERSION_NUM) || LUA_VERSION_NUM < 501 || LUA_VERSION_NUM > 504
+#if !defined(LUA_VERSION_NUM) || LUA_VERSION_NUM < 501 || LUA_VERSION_NUM > 505
 
-#  error "unsupported Lua version (i.e. not Lua 5.1, 5.2, 5.3, or 5.4)"
+#  error "unsupported Lua version (i.e. not Lua 5.1, 5.2, 5.3, 5.4, or 5.5)"
 
 #endif /* other Lua versions except 5.1, 5.2, 5.3, and 5.4 */
 
@@ -4522,7 +4522,7 @@ extern "C" {
 }
 #endif
 
-#if defined(LUA_VERSION_NUM) && LUA_VERSION_NUM == 504
+#if defined(LUA_VERSION_NUM) && LUA_VERSION_NUM >= 504
 
 #if !defined(LUA_ERRGCMM)
 /* So Lua 5.4 actually removes this, which breaks sol2...
@@ -28251,7 +28251,18 @@ namespace sol {
 			// THOUGHT: std::chrono-alikes to map "byte size" here...?
 			// Make it harder to give MB or KB to a B parameter...?
 			// Probably overkill for now.
-#if SOL_LUA_VERSION_I_ >= 504
+#if SOL_LUA_VERSION_I_ >= 505
+			lua_gc(lua_state(), LUA_GCPARAM, LUA_GCPPAUSE, pause != 0 ? pause : -1);
+			lua_gc(lua_state(), LUA_GCPARAM, LUA_GCPSTEPMUL, step_multiplier != 0 ? step_multiplier : -1);
+			lua_gc(lua_state(), LUA_GCPARAM, LUA_GCPSTEPSIZE, step_byte_size != 0 ? step_byte_size : -1);
+			int old_mode = lua_gc(lua_state(), LUA_GCINC);
+			if (old_mode == LUA_GCGEN) {
+				return gc_mode::generational;
+			}
+			else if (old_mode == LUA_GCINC) {
+				return gc_mode::incremental;
+			}
+#elif SOL_LUA_VERSION_I_ >= 504
 			int old_mode = lua_gc(lua_state(), LUA_GCINC, pause, step_multiplier, step_byte_size);
 			if (old_mode == LUA_GCGEN) {
 				return gc_mode::generational;
@@ -28269,7 +28280,17 @@ namespace sol {
 
 		// Returns the old GC mode. Check support using the supports_gc_mode function.
 		gc_mode change_gc_mode_generational(int minor_multiplier, int major_multiplier) {
-#if SOL_LUA_VERSION_I_ >= 504
+#if SOL_LUA_VERSION_I_ >= 505
+			lua_gc(lua_state(), LUA_GCPARAM, LUA_GCPMINORMUL, minor_multiplier != 0 ? minor_multiplier : -1);
+			lua_gc(lua_state(), LUA_GCPARAM, LUA_GCPMINORMAJOR, major_multiplier != 0 ? major_multiplier : -1);
+			int old_mode = lua_gc(lua_state(), LUA_GCGEN);
+			if (old_mode == LUA_GCGEN) {
+				return gc_mode::generational;
+			}
+			else if (old_mode == LUA_GCINC) {
+				return gc_mode::incremental;
+			}
+#elif SOL_LUA_VERSION_I_ >= 504
 			// "What does this shit mean?"
 			// http://www.lua.org/manual/5.4/manual.html#2.5.2
 			int old_mode = lua_gc(lua_state(), LUA_GCGEN, minor_multiplier, major_multiplier);
@@ -28596,7 +28617,11 @@ namespace sol {
 		}
 
 		state(lua_CFunction panic, lua_Alloc alfunc, void* alpointer = nullptr)
+#if SOL_LUA_VERSION_I_ >= 505
+		: unique_base(lua_newstate(alfunc, alpointer, luaL_makeseed(nullptr))), state_view(unique_base::get()) {
+#else
 		: unique_base(lua_newstate(alfunc, alpointer)), state_view(unique_base::get()) {
+#endif
 			set_default_state(unique_base::get(), panic);
 		}
 
