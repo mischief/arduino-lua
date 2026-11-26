@@ -750,6 +750,13 @@
 ** without modifying the main part of the file.
 */
 
+/*
+** Limit nested C calls and syntax levels. Each C level takes about 700
+** bytes of stack on an ESP32, and Arduino tasks have small stacks.
+*/
+#if defined(ARDUINO) && !defined(LUAI_MAXCCALLS)
+#define LUAI_MAXCCALLS		16
+#endif
 
 
 #endif
